@@ -84,7 +84,7 @@ lfc <- pmax(pmin(lfc, 4), -4)
 couleur <- ifelse(s, rgb(1, 0, 0, 0.6), rgb(0, 0, 0, 0.6))
 forme <- ifelse(haut, 17, ifelse(bas, 25, 16))
 
-pdf(sortie_ma_complet, width = 7, height = 6)
+pdf(sortie_ma_complet, width = 7, height = 6, useDingbats = FALSE)
 par(mar = c(5, 5, 2, 2))
 plot(m, lfc, log = "x", type = "n", ylim = c(-4.2, 4.2), xaxt = "n", yaxt = "n", bty = "n",
      xlab = "Mean of normalized counts", ylab = expression(log[2] ~ "fold change"))
@@ -98,6 +98,23 @@ points(m, lfc, pch = forme, col = couleur, bg = couleur, cex = ifelse(haut | bas
 axis(1, at = 10^c(0, 2, 4), labels = expression(10^0, 10^2, 10^4), col = NA, col.ticks = "grey40")
 axis(2, at = seq(-4, 4, 2), las = 1, col = NA, col.ticks = "grey40")
 dev.off()
+
+# Genes que l'article n'etiquette pas, ajoutes en bleu sur les MA-plots et le
+# volcano : serS et thrS, les deux ARNt synthetases les plus en baisse
+# (log2FC -4.8 et -3.2). dx / dy = decalage de l'etiquette, propre a chaque figure.
+bleu_ajout <- "#08519c"
+etiqueter_ajouts <- function(x, y, noms, etiq, taille = 1) {
+  for (i in seq_len(nrow(etiq))) {
+    j <- which(noms == etiq$nom[i])
+    if (length(j) == 1) {
+      xt <- x[j] + etiq$dx[i]
+      yt <- y[j] + etiq$dy[i]
+      segments(x[j], y[j], xt, yt, lwd = 1.5, col = bleu_ajout)
+      text(xt, yt, etiq$nom[i], font = 3, cex = taille, col = bleu_ajout,
+           pos = ifelse(etiq$dx[i] < 0, 2, 4), offset = 0.2)
+    }
+  }
+}
 
 ma_traduction <- function(liste, fichier) {
   t <- table[liste & !is.na(table$baseMean) & table$baseMean > 0, ]
@@ -113,7 +130,7 @@ ma_traduction <- function(liste, fichier) {
     stringsAsFactors = FALSE
   )
 
-  pdf(fichier, width = 6, height = 6)
+  pdf(fichier, width = 6, height = 6, useDingbats = FALSE)
   par(mar = c(5, 5, 2, 2))
   plot(x, y, type = "n", xlim = c(0, 20), ylim = c(-6, 5), xaxs = "i", yaxs = "i", xaxt = "n", yaxt = "n",
        xlab = expression(Log[2] ~ "base Mean"), ylab = expression(Log[2] ~ "Fold Change"))
@@ -131,6 +148,8 @@ ma_traduction <- function(liste, fichier) {
       text(xt, yt, etiquettes$nom[i], font = 3, pos = ifelse(etiquettes$dx[i] < 0, 2, 4), offset = 0.2)
     }
   }
+  etiqueter_ajouts(x, y, t$nom, data.frame(nom = c("serS", "thrS"), dx = c(2, 2), dy = c(0, -0.3), stringsAsFactors = FALSE))
+  text(0.4, 4.6, "Blue: not labelled in the article", adj = 0, cex = 0.7, col = bleu_ajout)
   legend("bottomleft", c("Significant", "Non-significant"), pch = 16, col = c("red", "grey50"), bty = "n", cex = 0.8)
   legend("bottomright", "AA-tRNA synthetases", pch = 1, pt.lwd = 1.5, text.font = 3, bty = "n", cex = 0.8)
   box(lwd = 2)
@@ -174,7 +193,8 @@ invisible(dev.off())
 # Volcano plot : log2 fold change vs -log10(padj)
 # -----------------------------------------------------------------------------
 # Memes seuils que le reste de l'analyse : DEG = padj < 0.05.
-# Les genes de la traduction (liste large) sont entoures, comme sur les MA-plots.
+# Les genes de la traduction (liste large) sont entoures, comme sur les MA-plots,
+# et serS / thrS sont etiquetes en bleu.
 # Les padj = 0 (ou tres petits) sont plafonnes pour rester dans le cadre.
 v <- table[!is.na(table$padj) & !is.na(table$log2FoldChange), ]
 v_sig <- v$padj < 0.05
@@ -192,6 +212,9 @@ plot(v$log2FoldChange, v_y, pch = 16, cex = 0.5,
 abline(h = -log10(0.05), lty = 2, col = "grey40")
 abline(v = 0, lty = 3, col = "grey60")
 points(v$log2FoldChange[v$traduction_large], v_y[v$traduction_large], pch = 1, cex = 0.9, lwd = 1.2)
+etiqueter_ajouts(v$log2FoldChange, v_y, v$nom,
+                 data.frame(nom = c("serS", "thrS"), dx = c(0.5, -0.9), dy = c(7, -5), stringsAsFactors = FALSE),
+                 taille = 0.9)
 legend("topleft", bty = "n", cex = 0.8,
        legend = c(paste0("padj < 0.05 (", sum(v_sig), ")"), "Not significant", "Translation genes", "padj = 0.05"),
        col = c(rgb(0.84, 0.19, 0.12), "grey50", "black", "grey40"),
