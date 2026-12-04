@@ -1,6 +1,6 @@
 rule deseq2:
     input:
-        counts="results/counts/counts.txt",
+        counts=f"results/counts/{REFERENCE}/counts.txt",
         samples=config["samples"],
         genes="data/ref/kegg_genes.txt",
         noms="data/ref/aureowiki_noms.tsv",

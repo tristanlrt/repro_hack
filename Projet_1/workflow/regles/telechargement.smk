@@ -53,3 +53,13 @@ rule telecharger_aureowiki:
         donnees=config["aureowiki"]["donnees"]
     shell:
         'wget -q -O {output} --post-data "{params.donnees}" "{params.url}"'
+
+rule telecharger_auteurs:
+    output:
+        "data/ref/auteurs_deseq2.xls.gz"
+    container:
+        config["containers"]["wget"]
+    params:
+        url=config["auteurs"]["url"]
+    shell:
+        'wget -q -O {output} "{params.url}"'

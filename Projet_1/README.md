@@ -9,7 +9,7 @@ Workflow Snakemake dans lequel chaque étape s'exécute dans un conteneur Apptai
 
 ## En bref
 
-Notre pipeline retrouve **1 482 gènes différentiellement exprimés (711 up, 771 down)**, contre **1 477 (710 up, 767 down)** dans l'article, soit un écart de seulement 0,3 %.
+Notre pipeline retrouve **1 482 gènes différentiellement exprimés (711 up, 771 down)**, contre **1 477 (710 up, 767 down)** dans l'article et **1 479** dans la table déposée par les auteurs sur GEO. 1 350 DEG sont communs avec les auteurs.
 
 - **Article :** Peyrusson F. et al. (2020), *Intracellular Staphylococcus aureus persisters upon antibiotic exposure*, Nature Communications 11:2200.
 - **À reproduire :** la Fig. 3c (MA-plots des gènes liés à la traduction) et la Supplementary Fig. 3 (MA-plot de tous les gènes).
@@ -17,17 +17,17 @@ Notre pipeline retrouve **1 482 gènes différentiellement exprimés (711 up, 77
 - **Données :** 6 échantillons RNA-seq provenant de GEO (GSE139659), correspondant à 3 réplicats persisters et 3 réplicats contrôles.
 - **Dépôt :** [github.com/tristanlrt/repro_hack](https://github.com/tristanlrt/repro_hack), branche `main`.
 
-Le pipeline comprend 8 étapes, de la récupération des données SRA jusqu'à la production des MA-plots et des résultats DESeq2.
+Le pipeline comprend 9 étapes, de la récupération des données SRA jusqu'aux MA-plots, aux résultats DESeq2 et à la comparaison avec les résultats des auteurs.
 
 ## Lancer le pipeline
 
-Le pipeline est conçu pour être exécuté sur une machine Linux x86_64, par exemple une VM IFB sous Ubuntu 24.04.
+Le pipeline est conçu pour être exécuté sur une machine Linux x86_64, par exemple une VM IFB sous Ubuntu 24.04. Il faut environ 70 Go de disque libre.
 
 Trois commandes suffisent :
 
 ```bash
 git clone https://github.com/tristanlrt/repro_hack.git
-cd repro_hack
+cd repro_hack/Projet_1
 
 ./install.sh       # Installe Apptainer, Miniforge et Snakemake si absents
 ./run.sh           # Lance l'ensemble du pipeline
@@ -62,10 +62,16 @@ tmux attach -t pipeline
 
 | Machine | Durée depuis zéro |
 |---|---:|
-| VM 4 vCPU / 16 Go (IFB ifb.m4.xlarge), mesurée | ≈ 4 h 45 |
-| VM 16 vCPU / 16 Go (IFB ifb.tr.2xlarge), estimée | ≈ 2 h |
+| VM 4 vCPU / 16 Go (IFB ifb.m4.xlarge), une seule variante de cutadapt | ≈ 4 h 45 |
+| VM 16 vCPU / 16 Go (IFB ifb.tr.2xlarge), 4 variantes de cutadapt | 3 h 24 |
 
-Les résultats sont générés dans `results/figures/` (MA-plots PDF) et `results/deseq2/` (tableaux et résumé).
+Tout se lance avec `./run.sh`. Les résultats sont rangés dans trois dossiers :
+
+- `results/figures/` : les MA-plots, la PCA et le volcano plot (PDF).
+- `results/deseq2/` : la table DESeq2 complète et le résumé chiffré.
+- `results/comparaison/` : la comparaison avec les résultats des auteurs et l'effet des paramètres de cutadapt.
+
+Le dossier `figures_finales/` contient une copie des figures obtenues lors de notre exécution, pour les consulter sans relancer le pipeline.
 
 ## Structure du dépôt
 
@@ -85,25 +91,33 @@ Le dépôt ne contient que le code et les fichiers de configuration. Les donnée
 | `workflow/regles/mapping.smk` | Alignement avec Bowtie, tri et indexation des BAM avec samtools. |
 | `workflow/regles/comptage.smk` | Comptage des lectures par gène avec featureCounts. |
 | `workflow/regles/deseq2.smk` | Exécution de l'analyse différentielle. |
-| `workflow/scripts/deseq2.R` | Analyse DESeq2, annotation des gènes, calcul des statistiques et génération des trois MA-plots. |
+| `workflow/regles/comparaison.smk` | Comparaison avec les auteurs et entre les variantes de cutadapt. |
+| `workflow/scripts/deseq2.R` | Analyse DESeq2, annotation des gènes, calcul des statistiques, MA-plots, PCA et volcano plot. |
+| `workflow/scripts/comparaison.R` | DESeq2 pour chaque variante de cutadapt, comparaison avec la table des auteurs. |
+| `figures_finales/` | Copie des figures de notre exécution. |
 
 ### Dossiers créés à l'exécution
 
 Ces dossiers ne sont pas versionnés :
 
 - `data/raw/` : les 6 fichiers FASTQ téléchargés (environ 9 Go).
-- `data/ref/` : génome de référence, annotation et ressources KEGG/AureoWiki.
+- `data/ref/` : génome de référence, annotation, ressources KEGG/AureoWiki et table DESeq2 des auteurs.
 - `results/index/` : index Bowtie.
-- `results/trimmed/` : lectures nettoyées.
-- `results/bam/` : fichiers BAM alignés, triés et indexés.
-- `results/counts/` : matrices de comptage.
-- `results/deseq2/` : résultats de l'analyse différentielle.
-- `results/figures/` : MA-plots au format PDF.
-- `.snakemake/` : état interne de Snakemake et cache des images Apptainer.
+- `results/trimmed/<variante>/` : lectures nettoyées, une fois par variante de cutadapt.
+- `results/bam/<variante>/` : fichiers BAM alignés, triés et indexés.
+- `results/counts/<variante>/` : matrices de comptage.
+- `results/deseq2/` : résultats de l'analyse différentielle (variante `q20`).
+- `results/figures/` : figures au format PDF.
+- `results/comparaison/` : comparaison avec les auteurs et entre variantes.
+- `logs/` : rapports de cutadapt, Bowtie et featureCounts.
+- `.snakemake/` : état interne de Snakemake.
+- `~/.cache/apptainer-images/` : cache des images Apptainer, partagé entre les exécutions.
 
 ## Le pipeline étape par étape
 
-Huit étapes permettent de passer des 6 runs SRA aux résultats d'expression différentielle. Depuis zéro, le workflow comporte **31 jobs Snakemake**.
+Neuf étapes permettent de passer des 6 runs SRA aux résultats d'expression différentielle. Depuis zéro, le workflow comporte **72 jobs Snakemake**.
+
+Le nettoyage, l'alignement et le comptage sont faits 4 fois, une fois par variante de cutadapt (`q20`, `q10`, `q30`, `q20_adaptateur`). La variante `q20` est celle du sujet : c'est elle qui sert aux figures.
 
 ### Schéma général
 
@@ -115,7 +129,7 @@ Huit étapes permettent de passer des 6 runs SRA aux résultats d'expression dif
                    FASTQ × 6
                          |
                          v
-                  Trimming × 6
+             Trimming × 6 × 4 variantes
                     cutadapt
                          |
                          v
@@ -138,12 +152,12 @@ Huit étapes permettent de passer des 6 runs SRA aux résultats d'expression dif
                          v
                  Résultats différentiels
                          |
-              +----------+----------+
-              |          |          |
-              v          v          v
-           MA-plot    MA-plot    MA-plot
-           complet   traduction  traduction
-                       stricte     élargie
+              +----------+----------+-----------+
+              |          |          |           |
+              v          v          v           v
+           MA-plot    MA-plot    MA-plot     Comparaison  <----- Table DESeq2
+           complet   traduction  traduction  auteurs et           des auteurs (GEO)
+                       stricte     élargie   variantes
 ```
 
 Le génome, l'annotation et les ressources d'annotation fonctionnelle sont téléchargés indépendamment des lectures, puis rejoignent le workflow au moment du mapping, du comptage et de l'analyse différentielle.
@@ -155,11 +169,12 @@ Le génome, l'annotation et les ressources d'annotation fonctionnelle sont tél�
 | 1. `telecharger_fastq` | `fasterq-dump --threads 4 --progress` puis gzip | Téléchargement des 6 runs SRA. Lectures single-end de 65 nt, entre 27 et 52 millions de reads par échantillon. |
 | 2. `telecharger_genome` et `telecharger_annotation` | `wget` | Téléchargement du génome de référence et de son annotation GFF. |
 | 3. `indexer_genome` | `bowtie-build` | Construction de l'index Bowtie. Le génome ne fait que 2,8 Mo : cette étape prend quelques secondes. |
-| 4. `trimmer` | `cutadapt -q 20 -m 25` | Filtrage des lectures selon leur qualité et leur longueur minimale. Moins de 0,002 % des reads sont écartés. |
+| 4. `trimmer` | `cutadapt -q 20 -m 25` | Filtrage des lectures selon leur qualité et leur longueur minimale. Moins de 0,002 % des reads sont écartés. Trois autres variantes sont lancées : `-q 10`, `-q 30` et `-q 20 -a AGATCGGAAGAGC`. |
 | 5. `mapper` | `bowtie -p 4 -S` puis `samtools sort` et `samtools index` | Alignement des lectures sur le génome de référence et génération des fichiers BAM. |
 | 6. `compter` | `featureCounts` | Comptage des lectures par gène à partir des 6 BAM et de l'annotation GFF. |
 | 7. `telecharger_kegg` et `telecharger_aureowiki` | API REST KEGG et requêtes AureoWiki | Récupération des listes de gènes liés à la traduction et des noms des gènes. |
-| 8. `deseq2` | `Rscript workflow/scripts/deseq2.R` | Analyse différentielle, annotation des résultats et génération des MA-plots. |
+| 8. `deseq2` | `Rscript workflow/scripts/deseq2.R` | Analyse différentielle de la variante `q20`, annotation des résultats, MA-plots, PCA et volcano plot. |
+| 9. `telecharger_auteurs` et `comparer` | `wget` puis `Rscript workflow/scripts/comparaison.R` | Téléchargement de la table DESeq2 déposée par les auteurs sur GEO, DESeq2 pour chaque variante et comparaison avec les auteurs. |
 
 ### Ce que fait le script DESeq2
 
@@ -172,7 +187,7 @@ Le script `workflow/scripts/deseq2.R` réalise les opérations suivantes :
 5. Construit deux listes de gènes liés à la traduction, uniquement à partir des gènes codants (CDS) :
    - **Liste stricte (92 gènes)** : ribosome, aminoacyl-ARNt synthétases et facteurs de traduction.
    - **Liste élargie (182 gènes)** : mêmes catégories, auxquelles s'ajoutent la biogenèse du ribosome et celle des ARNt.
-6. Génère les tableaux de résultats, le résumé chiffré et les trois MA-plots.
+6. Génère les tableaux de résultats, le résumé chiffré, les trois MA-plots, la PCA et le volcano plot.
 
 ## Les échantillons
 
@@ -222,20 +237,73 @@ Snakemake télécharge ensuite automatiquement les images et les convertit au fo
 
 ## Résultats
 
-Les résultats obtenus sont très proches de ceux de l'article. Le nombre total de gènes différentiellement exprimés ne diffère que de 5 gènes.
+Les résultats obtenus sont très proches de ceux de l'article et de la table déposée par les auteurs sur GEO.
 
 ### Comparaison avec l'article
 
-| Indicateur | Notre reproduction | Article |
-|---|---:|---:|
-| Gènes annotés | 2 967 | 2 967 |
-| Gènes différentiellement exprimés (`padj < 0,05`) | 1 482 | 1 477 |
-| Up chez les persisters | 711 | 710 |
-| Down chez les persisters | 771 | 767 |
+| Indicateur | Notre reproduction | Article | Table GEO des auteurs |
+|---|---:|---:|---:|
+| Gènes annotés | 2 967 | 2 967 | 2 967 |
+| Gènes différentiellement exprimés (`padj < 0,05`) | 1 482 | 1 477 | 1 479 |
+| Up chez les persisters | 711 | 710 | 711 |
+| Down chez les persisters | 771 | 767 | 768 |
 
 Sur les 2 967 gènes annotés, 2 752 ont été testés par DESeq2. Les autres ne possèdent aucun read ou ont été écartés par le filtrage indépendant.
 
 DESeq2 normalise les différences de profondeur de séquençage entre les échantillons.
+
+### Comparaison gène par gène avec les auteurs
+
+Les auteurs ont déposé leur table DESeq2 sur GEO (`GSE139659_IPvsctrl.complete.xls.gz`, seul fichier supplémentaire de la série). Le pipeline la télécharge et la compare à nos résultats. Les chiffres viennent de `results/comparaison/resume.txt`.
+
+| Indicateur | Valeur |
+|---|---:|
+| DEG communs | 1 350 |
+| DEG trouvés seulement par nous | 132 |
+| DEG trouvés seulement par les auteurs | 129 |
+| DEG communs mais de sens opposé | 12 |
+| Corrélation des log2FC | 0,921 |
+| Corrélation des baseMean (log10) | 0,956 |
+| Gènes des auteurs absents de notre annotation | 8 |
+
+Les deux analyses ont presque le même nombre de DEG, mais environ 130 gènes changent de chaque côté. Pour ces gènes, voici le padj obtenu dans l'autre analyse :
+
+| DEG trouvés… | Nombre | padj < 0,1 | padj < 0,2 | padj médian |
+|---|---:|---:|---:|---:|
+| seulement chez nous | 132 | 64 | 89 | 0,099 |
+| seulement chez les auteurs | 129 | 56 | 74 | 0,124 |
+
+Environ la moitié sont donc proches du seuil de 0,05. Environ un tiers ont un padj supérieur à 0,2.
+
+Les lectures assignées par échantillon sont presque identiques (en millions) :
+
+| Échantillon | Nous | Auteurs |
+|---|---:|---:|
+| SRR10379721 | 24,34 | 24,75 |
+| SRR10379722 | 20,43 | 20,70 |
+| SRR10379723 | 18,26 | 18,57 |
+| SRR10379724 | 22,29 | 22,46 |
+| SRR10379725 | 26,17 | 26,37 |
+| SRR10379726 | 6,42 | 6,35 |
+
+Les auteurs ont environ 1 % de lectures en plus. 231 gènes ont 0 lecture dans leur table. Parmi eux, 23 ont des lectures chez nous : des ARNr, des ARNt et deux transposases (`SAOUHSC_01993`, `SAOUHSC_02410`). Les auteurs ont donc sans doute utilisé une autre annotation ou un autre outil de comptage pour ces gènes répétés.
+
+### Effet des paramètres de cutadapt
+
+Le pipeline lance cutadapt avec 4 réglages. Seule la variante `q20` sert aux figures.
+
+| Variante | Bases coupées (qualité) | Lectures écartées | DEG | Communs avec `q20` | Communs avec les auteurs | r log2FC avec les auteurs |
+|---|---:|---:|---:|---:|---:|---:|
+| `-q 20` (référence) | 7,2 M | 2 665 | 1 482 | 1 482 | 1 350 | 0,921 |
+| `-q 10` | 0,01 M | 0 | 1 483 | 1 481 | 1 349 | 0,920 |
+| `-q 30` | 102,8 M | 891 975 | 1 479 | 1 479 | 1 349 | 0,921 |
+| `-q 20 -a AGATCGGAAGAGC` | 7,2 M | 3 058 | 1 483 | 1 482 | 1 350 | 0,921 |
+
+Les chiffres de bases coupées et de lectures écartées sont la somme des 6 échantillons.
+
+- **Adaptateur :** avec `-a`, cutadapt trouve l'adaptateur dans environ 1 % des lectures. Presque toutes ces correspondances font 3 à 5 bases en fin de lecture, moins que ce que le hasard prévoit (colonne `expect` du log cutadapt). Ce ne sont donc pas de vrais adaptateurs. Moins de 400 lectures de plus sont écartées sur 256 millions, et le résultat ne change que d'un gène.
+- **Seuil de qualité :** `-q 10` ne coupe presque rien. `-q 30` coupe 14 fois plus de bases que `-q 20` et écarte 0,35 % des lectures. Le nombre de DEG ne varie que de 3 gènes.
+- **Conclusion :** le trimming n'explique pas l'écart avec les auteurs. Aucune variante ne se rapproche plus de leur table que `q20`.
 
 ### Qualité des données par échantillon
 
@@ -276,8 +344,14 @@ La liste élargie se rapproche davantage de la figure publiée, avec environ 180
 | `results/figures/ma_plot_traduction_large.pdf` | Reproduction de la Fig. 3c avec la liste élargie de 182 gènes. |
 | `results/deseq2/resultats_deseq2.tsv` | Résultats DESeq2 complets, avec les noms des gènes et leur appartenance aux deux listes. |
 | `results/deseq2/resume.txt` | Résumé des principaux résultats et statistiques. |
+| `results/figures/pca.pdf` | PCA des 6 échantillons. |
+| `results/figures/volcano_plot.pdf` | Volcano plot de tous les gènes. |
+| `results/comparaison/resume.txt` | Résumé de la comparaison avec les auteurs et entre variantes. |
+| `results/comparaison/genes_vs_auteurs.tsv` | log2FC, padj et nombre de lectures de chaque gène, chez nous et chez les auteurs. |
+| `results/comparaison/variantes.tsv` | Nombre de DEG pour chaque variante de cutadapt et accord avec la référence et les auteurs. |
+| `results/comparaison/echantillons.tsv` | Lectures, adaptateurs, lectures écartées, alignement et lectures assignées par échantillon et par variante. |
 
-Les MA-plots reproduisent les axes, les couleurs, les légendes et les étiquettes de l'article. Pour les figures de traduction, les six mêmes gènes sont étiquetés : `frr`, `infA`, `tsf`, `infC`, `infB` et `pth`.
+Les MA-plots reproduisent les axes, les couleurs, les légendes et les étiquettes de l'article. Pour les figures de traduction, les six mêmes gènes sont étiquetés : `frr`, `infA`, `tsf`, `infC`, `infB` et `pth`. Deux gènes en plus, `serS` et `thrS`, sont étiquetés en bleu : ce sont les synthétases les plus réprimées.
 
 ## Choix et hypothèses méthodologiques
 
@@ -285,15 +359,15 @@ L'article ne précise pas tous les paramètres nécessaires à la reproduction. 
 
 | Question | Notre choix | Justification |
 |---|---|---|
-| Retrait des adaptateurs | Commande du sujet sans option `-a` | L'article indique que les séquences adaptatrices ont été retirées, mais ne donne pas leur séquence. Les tests montrent que les reads contiennent quasiment aucun adaptateur. |
-| Seuil de qualité | `-q 20` | Valeur proposée dans le sujet, correspondant à une qualité Phred 20 (environ 1 erreur pour 100 bases). |
+| Retrait des adaptateurs | Commande du sujet sans option `-a` | L'article indique que les adaptateurs ont été retirés, sans donner leur séquence. La variante avec l'adaptateur Illumina `AGATCGGAAGAGC` donne 1 483 DEG au lieu de 1 482 : le choix n'a pas d'effet. |
+| Seuil de qualité | `-q 20` | Valeur du sujet (Phred 20, environ 1 erreur pour 100 bases). Avec `-q 10` et `-q 30`, le nombre de DEG varie de 3 gènes au plus. |
 | Orientation de la librairie | `-s 1` | Vérifiée expérimentalement sur 200 000 reads : 47 509 assignés avec `-s 1`, contre 47 837 avec `-s 0` et seulement 578 avec `-s 2`. |
 | Référence DESeq2 | `control` | Un log2FC positif correspond à une expression plus élevée chez les persisters, conformément au sens de l'article. |
 | Seuil DESeq2 | `padj < 0,05` | L'article utilise la p-value ajustée et le filtrage indépendant. Le paramètre `alpha = 0.05` aligne le filtrage sur ce seuil. |
 | Noms des gènes | AureoWiki, souche NCTC8325 | Le GFF NCBI fournit principalement des identifiants de locus. AureoWiki permet de récupérer les noms des gènes. |
 | Liste des gènes de traduction | Deux listes : stricte (92) et élargie (182) | L'article ne détaille pas précisément les catégories KEGG retenues. Les deux listes permettent de comparer les résultats. |
-| ARNt et ARNr | Exclus des listes de traduction | La figure de l'article montre des protéines. Les ARN ajoutaient de nombreux points peu exprimés qui ne semblaient pas présents dans la figure. |
-| Étiquettes de la Fig. 3c | Les six mêmes gènes que l'article | `frr`, `infA`, `tsf`, `infC`, `infB`, `pth`, afin de faciliter la comparaison visuelle. |
+| ARNt et ARNr | Exclus des listes de traduction | Les listes KEGG utilisées ne contiennent que des protéines. La figure de l'article montre aussi quelques points peu exprimés qui pourraient être des ARNt. Ce point n'a pas pu être vérifié. |
+| Étiquettes de la Fig. 3c | Les six mêmes gènes que l'article, plus `serS` et `thrS` en bleu | Les six gènes de l'article facilitent la comparaison visuelle. `serS` et `thrS` montrent les synthétases les plus réprimées. |
 | Version samtools | 1.9 | Version disponible sur Bioconda et compatible avec la commande de mapping du sujet. |
 | Style des figures | R de base | Le conteneur ne contient que les versions de R et DESeq2 de l'article, sans ggplot2. |
 | Outils d'exécution | Snakemake 9.27.1 et Apptainer 1.5.5 | Apptainer fonctionne sans droits root et permet l'exécution des conteneurs sur la VM. |
@@ -342,7 +416,7 @@ Lorsque `./run.sh` est exécuté, Snakemake construit automatiquement le graphe 
 1. **Activation :** `run.sh` active l'environnement conda contenant Snakemake.
 2. **Lecture :** Snakemake lit `workflow/Snakefile`, `config/config.yaml` et `config/samples.tsv`, puis inclut les différentes règles.
 3. **Construction du graphe :** Snakemake remonte les dépendances depuis les résultats finaux pour déterminer les étapes à exécuter.
-4. **Gestion des conteneurs :** les images sont téléchargées depuis Zenodo ou Docker Hub, converties au format Apptainer et mises en cache dans `.snakemake/`.
+4. **Gestion des conteneurs :** les images sont téléchargées depuis Zenodo ou Docker Hub, converties au format Apptainer et mises en cache dans `~/.cache/apptainer-images/`.
 5. **Exécution :** chaque job est lancé dans son conteneur avec le dossier du projet monté dans celui-ci.
 6. **Parallélisation :** Snakemake répartit les jobs selon le nombre de cœurs disponibles. Les étapes mono-thread, comme cutadapt 1.11, peuvent traiter plusieurs échantillons en parallèle.
 7. **Fin :** si toutes les étapes réussissent, le journal indique `N of N steps (100%) done`.
@@ -365,51 +439,52 @@ tail -f pipeline.log
 
 # Consulter le résumé des résultats
 cat results/deseq2/resume.txt
+cat results/comparaison/resume.txt
 ```
 
 Les résultats restent stockés sur le disque de la VM. Pour récupérer les figures depuis son ordinateur :
 
 ```bash
-scp "<utilisateur>@<ip-de-la-vm>:repro_hack/results/figures/*.pdf" .
+scp -r "<utilisateur>@<ip-de-la-vm>:repro_hack/Projet_1/results/{figures,deseq2,comparaison}" .
 ```
 
 **Attention : supprimer la VM entraîne la suppression des résultats qui n'ont pas été récupérés.**
 
 ## Temps de calcul et ressources
 
-Le pipeline complet a été exécuté sur une VM IFB de 4 vCPU et 16 Go de RAM.
+Le pipeline complet (72 tâches, 4 variantes de cutadapt) a été exécuté sur une VM IFB de 16 vCPU et 16 Go de RAM.
 
 | Étape | Durée mesurée | Principal facteur limitant |
 |---|---:|---|
-| Téléchargement des 6 FASTQ et compression gzip | 2 h 02 | Réseau NCBI et compression mono-thread. |
-| Trimming, mapping et comptage | 2 h 42 | cutadapt 1.11 mono-thread et mappings successifs. |
-| Génome, annotation, index, KEGG, AureoWiki, DESeq2 et figures | Moins d'une minute au total | — |
-| **Total** | **≈ 4 h 45** | **Processeur et réseau.** |
+| Téléchargement des 6 FASTQ et compression gzip | 1 h 42 | Réseau NCBI et compression mono-thread. |
+| Trimming, mapping et comptage des 4 variantes | jusqu'à la fin, en parallèle du téléchargement | cutadapt 1.11 mono-thread. |
+| DESeq2, figures et comparaison | environ 10 minutes | — |
+| **Total** | **3 h 24** | **Processeur et réseau.** |
+
+Une première exécution avec une seule variante avait pris environ 4 h 45 sur une VM de 4 vCPU.
 
 Ressources utilisées :
 
 - Mémoire : environ 1 Go.
-- Espace disque : environ 25 Go.
+- Espace disque : environ 65 Go (9 Go de FASTQ, 35 Go de FASTQ nettoyés, 21 Go de BAM).
 - FASTQ : jusqu'à 9,4 Go décompressés par fichier.
-
-Sur une VM de 16 vCPU, la durée est estimée à environ 2 heures. Le gain reste toutefois limité par les étapes mono-thread, notamment gzip et cutadapt.
 
 ## Limites et points ouverts
 
 Plusieurs éléments restent à discuter ou pourraient être approfondis :
 
 - **Liste des gènes de traduction :** l'article ne fournit pas la liste exacte. Deux listes ont été construites, mais le choix définitif reste à discuter.
-- **Adaptateurs :** les adaptateurs n'ont pas été retirés. Les tests indiquent qu'ils sont quasiment absents des données, mais ce choix reste une différence par rapport à la description de l'article.
+- **Adaptateurs et qualité :** la commande du sujet ne retire pas les adaptateurs. Les variantes `-a` et `-q 10`/`-q 30` montrent que ce choix change au plus 3 DEG.
 - **Échantillon SRR10379726 :** le contrôle 3 présente un taux d'alignement de 36,1 %, nettement inférieur aux autres échantillons. La cause n'a pas été identifiée.
 - **Services externes :** le pipeline dépend de NCBI, KEGG, AureoWiki, Zenodo et Docker Hub. Les ressources KEGG et AureoWiki peuvent évoluer dans le temps, ce qui peut légèrement modifier les résultats lors d'une nouvelle exécution.
-- **Écart avec l'article :** cinq gènes différentiellement exprimés séparent notre résultat de celui de la publication. Les causes exactes n'ont pas été vérifiées. Les adaptateurs, les versions de samtools et de l'annotation ou certains paramètres non publiés pourraient contribuer à cet écart.
+- **Écart avec les auteurs :** le nombre total de DEG est presque le même, mais environ 130 gènes diffèrent de chaque côté. Le trimming ne l'explique pas. Les auteurs comptent environ 1 % de lectures en plus et ne comptent pas certains gènes répétés (ARNr, ARNt, transposases). Une autre annotation ou un autre outil de comptage est l'explication la plus probable, mais leurs paramètres exacts ne sont pas publiés.
 - **Reproductibilité des figures :** les deux listes de traduction permettent de comparer les résultats, mais la liste exacte utilisée par les auteurs n'est pas connue.
 
 ## Conclusion
 
 Le pipeline permet de reproduire les principales analyses transcriptomiques de Peyrusson et al. (2020), depuis les données RNA-seq brutes jusqu'à l'analyse différentielle et aux MA-plots.
 
-La reproduction retrouve 1 482 gènes différentiellement exprimés, contre 1 477 dans l'article, soit une concordance très élevée.
+La reproduction retrouve 1 482 gènes différentiellement exprimés, contre 1 477 dans l'article et 1 479 dans la table GEO des auteurs. 1 350 DEG sont communs avec les auteurs et les log2FC sont corrélés à 0,92. Les paramètres de cutadapt testés ne changent presque rien.
 
 L'utilisation de Snakemake et Apptainer permet d'automatiser les étapes, de contrôler les versions des logiciels et de faciliter la réexécution du workflow sur une machine Linux.
 
