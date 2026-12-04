@@ -3,6 +3,12 @@ import pandas as pd
 configfile: "config/config.yaml"
 
 SAMPLES = pd.read_csv(config["samples"], sep="\t")["sample"].tolist()
+VARIANTES = list(config["cutadapt"]["variantes"])
+REFERENCE = config["cutadapt"]["reference"]
+
+wildcard_constraints:
+    variante="|".join(VARIANTES),
+    srr="SRR[0-9]+"
 
 include: "regles/telechargement.smk"
 include: "regles/index.smk"
@@ -10,6 +16,7 @@ include: "regles/trimming.smk"
 include: "regles/mapping.smk"
 include: "regles/comptage.smk"
 include: "regles/deseq2.smk"
+include: "regles/comparaison.smk"
 
 rule all:
     input:
@@ -18,4 +25,5 @@ rule all:
         "results/figures/ma_plot_traduction.pdf",
         "results/figures/ma_plot_traduction_large.pdf",
         "results/figures/pca.pdf",
-        "results/figures/volcano_plot.pdf"
+        "results/figures/volcano_plot.pdf",
+        "results/comparaison/resume.txt"

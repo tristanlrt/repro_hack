@@ -2,8 +2,12 @@ rule trimmer:
     input:
         "data/raw/{srr}.fastq.gz"
     output:
-        "results/trimmed/{srr}.trimmed.fastq.gz"
+        "results/trimmed/{variante}/{srr}.trimmed.fastq.gz"
+    log:
+        "logs/cutadapt/{variante}/{srr}.log"
     container:
         config["containers"]["cutadapt"]
+    params:
+        options=lambda wildcards: config["cutadapt"]["variantes"][wildcards.variante]
     shell:
-        "cutadapt -q 20 -m 25 -o {output} {input}"
+        "cutadapt {params.options} -o {output} {input} > {log}"

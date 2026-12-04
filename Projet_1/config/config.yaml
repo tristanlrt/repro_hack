@@ -2,6 +2,17 @@ samples: "config/samples.tsv"
 
 threads: 4
 
+cutadapt:
+  reference: "q20"
+  variantes:
+    q20: "-q 20 -m 25"
+    q10: "-q 10 -m 25"
+    q30: "-q 30 -m 25"
+    q20_adaptateur: "-q 20 -m 25 -a AGATCGGAAGAGC"
+
+auteurs:
+  url: "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE139nnn/GSE139659/suppl/GSE139659_IPvsctrl.complete.xls.gz"
+
 reference:
   fasta_url: "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=CP000253.1&rettype=fasta"
   gff_url: "https://www.ncbi.nlm.nih.gov/sviewer/viewer.cgi?db=nuccore&report=gff3&id=CP000253.1"
