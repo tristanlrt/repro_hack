@@ -67,7 +67,7 @@ tmux attach -t pipeline
 
 Tout se lance avec `./run.sh`. Les résultats sont rangés dans trois dossiers :
 
-- `results/figures/` : les MA-plots, la PCA et le volcano plot (PDF).
+- `results/figures/` : les MA-plots, la PCA, le volcano plot et la comparaison des log2FC avec les auteurs (PDF).
 - `results/deseq2/` : la table DESeq2 complète et le résumé chiffré.
 - `results/comparaison/` : la comparaison avec les résultats des auteurs et l'effet des paramètres de cutadapt.
 
@@ -275,6 +275,15 @@ Les deux analyses ont presque le même nombre de DEG, mais environ 130 gènes ch
 
 Environ la moitié sont donc proches du seuil de 0,05. Environ un tiers ont un padj supérieur à 0,2.
 
+La figure `results/figures/log2fc_vs_auteurs.pdf` montre notre log2FC en fonction de celui des auteurs. La plupart des gènes sont sur la diagonale. Le panneau A colore les gènes selon qu'ils sont DEG ou non. Les DEG non communs sont surtout près de 0, là où un petit écart suffit à passer le seuil. Le panneau B colore les gènes selon leur nombre moyen de lectures. Les gènes loin de la diagonale sont surtout des gènes peu exprimés :
+
+| Lectures moyennes par gène | Gènes | Écart de log2FC > 1 | Écart médian |
+|---|---:|---:|---:|
+| < 100 | 92 | 30 | 0,50 |
+| 100 à 1 000 | 274 | 47 | 0,28 |
+| 1 000 à 10 000 | 938 | 53 | 0,10 |
+| > 10 000 | 1 426 | 12 | 0,08 |
+
 Les lectures assignées par échantillon sont presque identiques (en millions) :
 
 | Échantillon | Nous | Auteurs |
@@ -346,6 +355,7 @@ La liste élargie se rapproche davantage de la figure publiée, avec environ 180
 | `results/deseq2/resume.txt` | Résumé des principaux résultats et statistiques. |
 | `results/figures/pca.pdf` | PCA des 6 échantillons. |
 | `results/figures/volcano_plot.pdf` | Volcano plot de tous les gènes. |
+| `results/figures/log2fc_vs_auteurs.pdf` | Notre log2FC en fonction de celui des auteurs, coloré selon le statut DEG (A) et le nombre de lectures (B). |
 | `results/comparaison/resume.txt` | Résumé de la comparaison avec les auteurs et entre variantes. |
 | `results/comparaison/genes_vs_auteurs.tsv` | log2FC, padj et nombre de lectures de chaque gène, chez nous et chez les auteurs. |
 | `results/comparaison/variantes.tsv` | Nombre de DEG pour chaque variante de cutadapt et accord avec la référence et les auteurs. |

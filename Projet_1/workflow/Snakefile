@@ -26,4 +26,4 @@ rule all:
         "results/figures/ma_plot_traduction_large.pdf",
         "results/figures/pca.pdf",
         "results/figures/volcano_plot.pdf",
-        "results/comparaison/resume.txt"
+        "results/comparaison/resume.txt", "results/figures/log2fc_vs_auteurs.pdf"

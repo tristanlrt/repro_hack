@@ -8,7 +8,8 @@ sortie_echantillons <- args[4]
 sortie_variantes <- args[5]
 sortie_genes <- args[6]
 sortie_resume <- args[7]
-variantes <- args[8:length(args)]
+sortie_figure <- args[8]
+variantes <- args[9:length(args)]
 
 samples <- read.table(fichier_samples, header = TRUE, sep = "\t", row.names = 1)
 samples$condition <- factor(samples$condition, levels = c("control", "persister"))
@@ -120,6 +121,13 @@ proche_seuil <- function(seuls, padj_autre) {
         sum(p < 0.2, na.rm = TRUE), "padj < 0.2 / mediane", round(median(p, na.rm = TRUE), 3))
 }
 
+g <- genes[!is.na(genes$log2FC_nous) & !is.na(genes$log2FC_auteurs), ]
+ecart <- abs(g$log2FC_nous - g$log2FC_auteurs)
+classes <- c("< 100", "100 - 1 000", "1 000 - 10 000", "> 10 000")
+classe <- cut((g$lectures_nous + g$lectures_auteurs) / 2, c(-1, 100, 1000, 10000, Inf), labels = classes)
+par_classe <- paste(" ", classes, "lectures :", table(classe), "genes,", tapply(ecart > 1, classe, sum),
+                    "avec un ecart de log2FC > 1, ecart median", round(tapply(ecart, classe, median), 2))
+
 resume <- c(
   "Comparaison avec les auteurs (table DESeq2 deposee sur GEO, GSE139659)",
   paste("DEG auteurs :", sum(auteurs_sig), "dont up", sum(auteurs_sig & auteurs$log2FoldChange > 0), "et down", sum(auteurs_sig & auteurs$log2FoldChange < 0)),
@@ -135,6 +143,8 @@ resume <- c(
   "DEG non communs : padj dans l'autre analyse",
   paste("  DEG nous seulement, padj auteurs :", proche_seuil(genes$DEG_nous & !genes$DEG_auteurs, genes$padj_auteurs)),
   paste("  DEG auteurs seulement, padj nous :", proche_seuil(!genes$DEG_nous & genes$DEG_auteurs, genes$padj_nous)),
+  paste("Ecart de log2FC avec les auteurs selon le nombre moyen de lectures du gene (", nrow(g), "genes ) :"),
+  par_classe,
   "",
   "Variantes de cutadapt (DEG, communs avec la reference, communs avec les auteurs, correlation log2FC avec les auteurs)",
   paste(" ", bilan$variante, ":", bilan$DEG, "DEG,", bilan$DEG_communs_reference, "communs avec", reference, ",",
@@ -145,3 +155,36 @@ write.table(echantillons, sortie_echantillons, sep = "\t", quote = FALSE, row.na
 write.table(bilan, sortie_variantes, sep = "\t", quote = FALSE, row.names = FALSE)
 write.table(genes, sortie_genes, sep = "\t", quote = FALSE, row.names = FALSE)
 writeLines(resume, sortie_resume)
+
+groupe <- ifelse(g$DEG_nous & g$DEG_auteurs, "communs",
+          ifelse(g$DEG_nous, "nous", ifelse(g$DEG_auteurs, "auteurs", "aucun")))
+couleurs <- c(aucun = rgb(0.5, 0.5, 0.5, 0.4), communs = rgb(0.84, 0.19, 0.12, 0.6),
+              nous = rgb(0.95, 0.6, 0, 0.9), auteurs = rgb(0.17, 0.5, 0.72, 0.9))
+couleurs_classe <- c("#d7301f", "#fc8d59", "#9ecae1", "grey80")
+names(couleurs_classe) <- classes
+limite <- max(abs(c(g$log2FC_nous, g$log2FC_auteurs)))
+
+nuage <- function(ordre, col, titre) {
+  plot(g$log2FC_auteurs[ordre], g$log2FC_nous[ordre], pch = 16, cex = 0.5, col = col[ordre],
+       xlim = c(-limite, limite), ylim = c(-limite, limite), asp = 1,
+       xlab = expression(log[2] ~ "fold change, authors (GEO)"),
+       ylab = expression(log[2] ~ "fold change, our reproduction"), main = titre, cex.main = 0.95)
+  abline(0, 1, lty = 2, col = "grey40")
+  abline(h = 0, v = 0, lty = 3, col = "grey60")
+}
+
+pdf(sortie_figure, width = 13, height = 6.5, useDingbats = FALSE)
+par(mfrow = c(1, 2), mar = c(5, 5, 3, 2))
+nuage(order(match(groupe, names(couleurs))), couleurs[groupe],
+      paste0("A. DEG status (r = ", b$r_log2FC_auteurs, ", ", nrow(g), " genes)"))
+legend("topleft", bty = "n", cex = 0.8, pch = c(16, 16, 16, 16, NA), lty = c(NA, NA, NA, NA, 2),
+       col = c(couleurs[c("communs", "nous", "auteurs", "aucun")], "grey40"),
+       legend = c(paste0("DEG in both (", sum(groupe == "communs"), ")"),
+                  paste0("DEG only in our analysis (", sum(groupe == "nous"), ")"),
+                  paste0("DEG only for the authors (", sum(groupe == "auteurs"), ")"),
+                  paste0("DEG in neither (", sum(groupe == "aucun"), ")"),
+                  "y = x"))
+nuage(order(-as.integer(classe)), couleurs_classe[as.integer(classe)], "B. Mean read count per gene")
+legend("topleft", bty = "n", cex = 0.8, pch = 16, col = couleurs_classe, title = "Mean reads (|difference| > 1)",
+       legend = paste0(classes, " (", tapply(ecart > 1, classe, sum), " / ", table(classe), ")"))
+invisible(dev.off())
