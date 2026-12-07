@@ -1,15 +1,10 @@
-# =============================================================================
-# Workflow Projet 2 : téléchargement -> Trimmomatic -> index Salmon -> salmon quant -> DESeq2
-# Lancement : ./run.sh   (depuis le dossier Projet_2)
-# =============================================================================
 import pandas as pd
 
 configfile: "config/config.yaml"
 
 SAMPLES = pd.read_csv(config["samples"], sep="\t")["sample"].tolist()
 
-# --- Référence : un chromosome (test) ou le génome complet -------------------
-CHROM = str(config["chromosome"] or "").strip()   # --config chromosome="" donne None
+CHROM = str(config["chromosome"] or "").strip()
 BASE = config["ensembl"]["base"]
 if CHROM:
     REF = f"chr{CHROM}"

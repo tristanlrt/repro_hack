@@ -1,4 +1,5 @@
 #!/bin/bash
+cd "$(dirname "$0")"
 if ! command -v conda > /dev/null; then
     export PATH=$HOME/miniforge3/bin:$PATH
 fi

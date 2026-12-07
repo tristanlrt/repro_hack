@@ -1,8 +1,3 @@
-# Quantification par transcrit 
-# -l A = type de librairie auto (attendu IU) -> lib_format_counts.json
-# Taux d'assignation -> aux_info/meta_info.json (percent_mapped)
-# Test chr19 = taux ~3-5 %, normal
-
 rule quantifier:
     input:
         r1="results/trimmed/{lect}/{srr}_1P.fastq.gz",

@@ -1,6 +1,3 @@
-# Transcriptome (gffread) + index Salmon 1.2.0
-
-# Transcrits = exons concaténés (gffread -w), identifiants ENSMUST
 rule construire_transcriptome:
     priority: 3
     input:
@@ -14,8 +11,6 @@ rule construire_transcriptome:
         "gffread -w {output} -g {input.genome} {input.gff}"
 
 
-# Index avec decoys : transcrits + génome (gentrome), génome = leurre
-# decoys: false -> transcrits seuls
 rule indexer_salmon:
     input:
         transcrits=f"data/ref/{REF}/transcriptome.fa",

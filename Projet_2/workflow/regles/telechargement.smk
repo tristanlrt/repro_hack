@@ -1,10 +1,3 @@
-# Téléchargement lectures (SRA) et référence (Ensembl 100)
-
-# Lectures paired-end 2x150 pb (LibraryLayout = PAIRED dans le run selector SRA).
-# - mode test   : fastq-dump -X <N> ne récupère que les N premières paires
-# - mode complet: fasterq-dump (plus rapide) puis compression gzip
-# temp() : FASTQ bruts supprimés dès que Trimmomatic les a nettoyés (place disque).
-# Pour les garder : ./run.sh --notemp
 rule telecharger_fastq:
     output:
         r1=temp("data/raw/{lect}/{srr}_1.fastq.gz"),
@@ -28,7 +21,6 @@ rule telecharger_fastq:
         """
 
 
-# FASTA
 rule telecharger_genome:
     priority: 3
     output:
@@ -41,7 +33,6 @@ rule telecharger_genome:
         'wget -q -O {output} "{params.url}"'
 
 
-# GFF3
 rule telecharger_annotation:
     priority: 3
     output:
@@ -54,8 +45,6 @@ rule telecharger_annotation:
         'wget -q -O {output} "{params.url}"'
 
 
-#  noms des chromosomes
-# Conteneur sratoolkit = fournit gzip / grep / sed
 rule preparer_reference:
     priority: 3
     input:

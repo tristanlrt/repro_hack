@@ -1,6 +1,3 @@
-# repro_hack
-projet reprohackathon
-
 # Projet 1 : persisters intracellulaires de *Staphylococcus aureus* — Peyrusson et al. (2020)
 
 Reproduction partielle de Peyrusson F. et al. (2020), *Intracellular Staphylococcus aureus persisters upon antibiotic exposure*, Nature Communications 11:2200.

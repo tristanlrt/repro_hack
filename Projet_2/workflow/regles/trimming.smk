@@ -1,12 +1,3 @@
-# =============================================================================
-# Nettoyage des lectures : Trimmomatic v0.39 (mode paired-end)
-# =============================================================================
-# Sorties : paires conservées (_1P/_2P, utilisées par Salmon) et lectures
-# orphelines (_1U/_2U). Toutes temporaires (temp()) : supprimées après la quantification.
-# ILLUMINACLIP:<adaptateurs>:2:30:10:2:True = coupe les adaptateurs TruSeq
-# (keepBothReads=True conserve la lecture R2 même si elle est le reverse
-# complément de R1, recommandé par le manuel pour les petits inserts).
-
 rule trimmer:
     input:
         r1="data/raw/{lect}/{srr}_1.fastq.gz",

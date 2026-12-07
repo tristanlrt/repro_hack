@@ -1,19 +1,4 @@
-# =============================================================================
-# Analyse différentielle par transcrit : DESeq2 1.26.0 (R 3.6)
-# =============================================================================
-# L'article écrit « DEseq2 package (v.3.6.1) », qui n'est pas une version de
-# DESeq2. Hypothèse : c'est la version de R (3.6.1). Bioconductor 3.10 est la
-# version sortie pour R 3.6.1 ; elle contient DESeq2 1.26.0.
-# Conteneur : image Biocontainers bioconductor-deseq2 1.26.0 (référencée par
-# Damona). Recette équivalente : containers/deseq2-1.26/Dockerfile.
-#
-# Entrée : les 12 quant.sf d'un même mode (test ou complet).
-# Sorties (dans results/deseq2/<ref>_<lect>/) :
-#   comptes_transcrits.tsv   matrice de comptes (NumReads arrondis)
-#   resultats_d11.tsv / _d33 résultats DESeq2 complets + colonne DET (up/down/non)
-#   comparaison_article.tsv  nombre de DETs pour 4 variantes vs l'article
-#   venn_dets.pdf            diagramme de Venn (Fig. 2B)
-#   pca.pdf                  PCA des 12 échantillons (contrôle qualité)
+# L'article cite « DEseq2 v.3.6.1 », qui est la version de R : DESeq2 1.26.0 (Bioconductor 3.10).
 
 rule deseq2:
     input:
